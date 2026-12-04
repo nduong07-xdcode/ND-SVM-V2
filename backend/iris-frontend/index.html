@@ -15,6 +15,7 @@
 
     <!-- Thư viện Supabase JS Client -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/oidc-client-ts@3.3.0/dist/browser/oidc-client-ts.min.js"></script>
 
     <style>
         :root {
@@ -1449,43 +1450,9 @@
     <div class="petals-container" id="petals"></div>
 
     <!-- MÀN HÌNH ĐĂNG NHẬP / ĐĂNG KÝ BẮT BUỘC QUA SUPABASE -->
-    <div id="auth-modal-overlay">
-        <div class="auth-card">
-            <div class="auth-tabs">
-                <button class="auth-tab-btn active" onclick="switchAuthTab('login-form', this)">Đăng nhập</button>
-                <button class="auth-tab-btn" onclick="switchAuthTab('register-form', this)">Đăng ký tài khoản</button>
-            </div>
-
-            <!-- Form Đăng nhập -->
-            <form id="login-form" class="auth-form active" onsubmit="handleSupabaseLogin(event)">
-                <h3 style="font-size: 18px; margin-bottom: 5px; color: var(--primary-color);">Đăng nhập tài khoản của bạn</h3>
-                <p style="font-size: 12px; color: var(--muted-color); margin-bottom: 10px;">Nhập tài khoản đã đăng ký trên hệ thống.</p>
-                <div class="input-group">
-                    <label>Tên đăng nhập</label>
-                    <input id="login-username" type="text" required placeholder="Nhập tên tài khoản...">
-                </div>
-                <div class="input-group">
-                    <label>Mật khẩu</label>
-                    <input id="login-password" type="password" required placeholder="Nhập mật khẩu...">
-                </div>
-                <button type="submit" class="btn-primary" style="margin-top: 5px;">Đăng nhập ngay</button>
-            </form>
-
-            <!-- Form Đăng ký -->
-            <form id="register-form" class="auth-form" onsubmit="handleSupabaseRegister(event)">
-                <h3 style="font-size: 18px; margin-bottom: 5px; color: var(--primary-color);">Tạo tài khoản mới</h3>
-                <p style="font-size: 12px; color: var(--muted-color); margin-bottom: 10px;">Tạo tài khoản để tiếp tục truy cập website.</p>
-                <div class="input-group">
-                    <label>Tên đăng nhập</label>
-                    <input id="reg-username" type="text" required placeholder="Tạo tên tài khoản...">
-                </div>
-                <div class="input-group">
-                    <label>Mật khẩu</label>
-                    <input id="reg-password" type="password" required placeholder="Tạo mật khẩu...">
-                </div>
-                <button type="submit" class="btn-primary" style="margin-top: 5px;">Đăng ký vào hệ thống</button>
-            </form>
-        </div>
+    <div id="auth-modal-overlay" style="display:flex" role="status">
+        <div class="auth-card"><p id="auth-message">Đang kết nối cổng đăng nhập…</p>
+        <button id="auth-retry" hidden onclick="location.replace(location.pathname)">Thử lại</button></div>
     </div>
 
     <!-- POPUP CHÀO MỪNG SAU KHI ĐĂNG NHẬP THÀNH CÔNG -->
@@ -1537,8 +1504,7 @@
                 </div>
 
                 <div class="input-group">
-                    <label>Mật khẩu mới </label>
-                    <input id="profile-new-password" type="password" placeholder="Nhập mật khẩu mới...">
+                    <button type="button" class="btn-secondary" onclick="location.assign(loginConfig.portal + '/login?mode=reset')">Đổi mật khẩu tại ML Studio</button>
                 </div>
             </div>
             <div class="modal-footer">
@@ -2122,53 +2088,20 @@
         // CẤU HÌNH KẾT NỐI SUPABASE API CỦA BẠN
         const SUPABASE_URL = 'https://nikxisedmidfcghmsfxg.supabase.co';
         const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5pa3hpc2VkbWlkZmNnaG1zZnhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA0MjUyNDIsImV4cCI6MjEwNjAwMTI0Mn0.nNH2KPvKJJZHbfmOdfyqhHQZCqJXyUwRvGuHsRHCsIw';
-        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-        function switchAuthTab(formId, element) {
-            document.querySelectorAll('.auth-form').forEach(f => f.classList.remove('active'));
-            document.querySelectorAll('.auth-tab-btn').forEach(b => b.classList.remove('active'));
-            document.getElementById(formId).classList.add('active');
-            element.classList.add('active');
-        }
-
-        async function handleSupabaseRegister(e) {
-            e.preventDefault();
-            const username = document.getElementById('reg-username').value.trim();
-            const password = document.getElementById('reg-password').value.trim();
-
-            const { data, error } = await supabaseClient
-                .from('users')
-                .insert([{ username: username, password: password, status: 'Hoạt động' }]);
-
-            if (error) {
-                alert("Lỗi đăng ký (Tên tài khoản có thể đã tồn tại): " + error.message);
-            } else {
-                alert("Đăng ký tài khoản thành công lên CSDL Supabase!");
-                switchAuthTab('login-form', document.querySelector('.auth-tab-btn'));
+        let manager, account, loginConfig;
+        async function accessToken() {
+            let user = await manager.getUser();
+            if (!user || user.expired) {
+                await manager.signinRedirect();
+                throw new Error('Đang chuyển đến trang đăng nhập.');
             }
+            return user.access_token;
         }
-
-        async function handleSupabaseLogin(e) {
-            e.preventDefault();
-            const username = document.getElementById('login-username').value.trim();
-            const password = document.getElementById('login-password').value.trim();
-
-            const { data, error } = await supabaseClient
-                .from('users')
-                .select('*')
-                .eq('username', username)
-                .eq('password', password)
-                .single();
-
-            if (error || !data) {
-                alert("Sai tên đăng nhập hoặc mật khẩu trên CSDL!");
-            } else {
-                localStorage.setItem('iris_current_user', data.username);
-                localStorage.setItem('iris_current_avatar', data.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${data.username}`);
-                document.getElementById('auth-modal-overlay').style.display = 'none';
-                updateUserUI(data.username);
-                showWelcomeModal();
-            }
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { accessToken });
+        async function apiFetch(url, options = {}) {
+            const headers = new Headers(options.headers);
+            headers.set('Authorization', 'Bearer ' + await accessToken());
+            return fetch(url, {...options, headers});
         }
 
         function showWelcomeModal() {
@@ -2189,7 +2122,7 @@
 
         function updateUserUI(username) {
             document.getElementById('current-user-display').innerText = username;
-            const avatar = localStorage.getItem('iris_current_avatar') || `https://api.dicebear.com/7.x/bottts/svg?seed=${username}`;
+            const avatar = localStorage.getItem('iris_avatar:' + account.sub) || `https://api.dicebear.com/7.x/bottts/svg?seed=${username}`;
             document.getElementById('header-user-avatar').src = avatar;
         }
 
@@ -2236,8 +2169,8 @@
         }
 
         function openProfileModal() {
-            const currentUser = localStorage.getItem('iris_current_user') || 'User';
-            const currentAvatar = localStorage.getItem('iris_current_avatar') || `https://api.dicebear.com/7.x/bottts/svg?seed=${currentUser}`;
+            const currentUser = account?.sub || 'User';
+            const currentAvatar = localStorage.getItem('iris_avatar:' + account.sub) || `https://api.dicebear.com/7.x/bottts/svg?seed=${currentUser}`;
             uploadedAvatarBase64 = ""; // Reset biến tạm
             document.getElementById('profile-avatar-file').value = ""; // Clear file input
             document.getElementById('profile-preview-img').src = currentAvatar;
@@ -2249,50 +2182,45 @@
         }
 
         async function saveProfileChanges() {
-            const newPass = document.getElementById('profile-new-password').value.trim();
-            const currentUser = localStorage.getItem('iris_current_user');
-
             if (uploadedAvatarBase64) {
-                localStorage.setItem('iris_current_avatar', uploadedAvatarBase64);
+                localStorage.setItem('iris_avatar:' + account.sub, uploadedAvatarBase64);
                 document.getElementById('header-user-avatar').src = uploadedAvatarBase64;
             }
 
-            if (newPass && currentUser) {
-                const { error } = await supabaseClient
-                    .from('users')
-                    .update({ password: newPass })
-                    .eq('username', currentUser);
-
-                if (error) {
-                    alert("Lỗi khi cập nhật mật khẩu lên Supabase: " + error.message);
-                    return;
-                }
-                alert("Cập nhật mật khẩu thành công!");
-            } else {
-                alert("Đã lưu thông tin tài khoản thành công!");
-            }
             closeProfileModal();
         }
 
-        function handleLogout() {
-            localStorage.removeItem('iris_current_user');
-            localStorage.removeItem('iris_current_avatar');
-            location.reload();
+        async function handleLogout() {
+            await manager.removeUser();
+            location.replace(loginConfig.portal + '/login?mode=logout');
         }
 
-        window.addEventListener("load", () => {
-            const loader = document.getElementById("page-loader");
-            loader.style.opacity = "0";
-            setTimeout(() => loader.style.display = "none", 400);
-
-            const currentUser = localStorage.getItem('iris_current_user');
-            if (!currentUser) {
-                document.getElementById('auth-modal-overlay').style.display = 'flex';
-            } else {
+        window.addEventListener('load', async () => {
+            document.getElementById('page-loader').style.display = 'none';
+            try {
+                const response = await fetch(API_BASE_URL + '/auth/config');
+                if (!response.ok) throw new Error('Dịch vụ đăng nhập DA1 chưa sẵn sàng.');
+                loginConfig = await response.json();
+                manager = new oidc.UserManager({
+                    authority: loginConfig.issuer, client_id: loginConfig.clientId,
+                    redirect_uri: location.origin + location.pathname,
+                    response_type: 'code', scope: 'openid email profile',
+                    automaticSilentRenew: true, monitorSession: false
+                });
+                const params = new URLSearchParams(location.search);
+                const callback = params.has('state') && (params.has('code') || params.has('error'));
+                const user = callback ? await manager.signinRedirectCallback() : await manager.getUser();
+                if (callback) history.replaceState({}, '', location.pathname);
+                if (!user || user.expired) return await manager.signinRedirect();
+                account = user.profile;
+                updateUserUI(account.email || account.sub);
                 document.getElementById('auth-modal-overlay').style.display = 'none';
-                updateUserUI(currentUser);
+                if (callback) showWelcomeModal();
+                initCharts();
+            } catch (error) {
+                document.getElementById('auth-message').textContent = error.message || 'Không thể đăng nhập.';
+                document.getElementById('auth-retry').hidden = false;
             }
-            initCharts();
         });
 
         // Tạo hiệu ứng cánh hoa rơi
@@ -2545,7 +2473,7 @@
                         model_type: selectedKernel
                     };
 
-                    const response = await fetch(`${API_BASE_URL}/predict`, {
+                    const response = await apiFetch(`${API_BASE_URL}/predict`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify(data)
@@ -2660,7 +2588,7 @@
             const predictionStartTime = performance.now();
 
             try {
-                const response = await fetch(`${API_BASE_URL}/predict`, {
+                const response = await apiFetch(`${API_BASE_URL}/predict`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(data)
@@ -2775,7 +2703,7 @@
                             ? cols[spIdx]
                             : null;
 
-                        const response = await fetch(`${API_BASE_URL}/predict`, {
+                        const response = await apiFetch(`${API_BASE_URL}/predict`, {
                             method: "POST",
                             headers: { "Content-Type": "application/json" },
                             body: JSON.stringify(data)
@@ -2900,7 +2828,7 @@
 
         /* --- CÁC HÀM XỬ LÝ LỊCH SỬ VỚI SUPABASE --- */
         async function saveHistory(type, details, prediction, confidence = null, executionTimeMs = null) {
-            const currentUser = localStorage.getItem('iris_current_user') || 'Guest';
+            const currentUser = account.sub;
             const normalizedConfidence = normalizeConfidence(confidence ?? details.confidence ?? details.average_confidence);
             const rawExecutionTime = executionTimeMs ?? details.execution_time_ms;
             const normalizedExecutionTime = Number.isFinite(Number(rawExecutionTime))
@@ -2911,7 +2839,7 @@
                 : null;
 
             const payload = {
-                username: currentUser,
+                owner_id: currentUser,
                 prediction_type: type,
                 prediction_result: prediction,
                 sepal_length: details.sepal_length || null,
@@ -2924,31 +2852,13 @@
                 batch_results: batchResults
             };
 
-            // Giữ nguyên chức năng lưu lịch sử lên Supabase.
-            // Nếu CSDL chưa có các cột mới, thử lại theo cấu trúc cũ để không làm hỏng chức năng hiện tại.
-            let { error } = await supabaseClient
-                .from('prediction_history')
-                .insert([payload]);
-
-            if (error && /confidence|execution_time_ms|batch_results|column/i.test(error.message || '')) {
-                const legacyPayload = { ...payload };
-                delete legacyPayload.confidence;
-                delete legacyPayload.execution_time_ms;
-                delete legacyPayload.batch_results;
-                const retry = await supabaseClient
-                    .from('prediction_history')
-                    .insert([legacyPayload]);
-                error = retry.error;
-                if (!error) {
-                    console.warn('CSDL chưa có đủ cột mở rộng. Hãy chạy SQL cập nhật để lưu độ tin cậy, thời gian chạy và bảng kết quả file.');
-                }
-            }
+            const { error } = await supabaseClient.from('account_prediction_history').insert([payload]);
 
             if (error) {
                 console.error("Lỗi khi lưu lịch sử vào Supabase:", error.message);
             }
 
-            let chartHistory = JSON.parse(localStorage.getItem("iris_history_v4")) || { manual: [], file: [] };
+            let chartHistory = JSON.parse(localStorage.getItem('iris_history:' + account.sub)) || { manual: [], file: [] };
             const chartRecord = {
                 time: new Date().toLocaleTimeString(),
                 details: {
@@ -2975,7 +2885,7 @@
                 });
             }
 
-            localStorage.setItem("iris_history_v4", JSON.stringify(chartHistory));
+            localStorage.setItem('iris_history:' + account.sub, JSON.stringify(chartHistory));
         }
 
         let currentFilterSpecies = 'all';
@@ -3046,13 +2956,13 @@
         }
 
         async function loadHistory() {
-            const currentUser = localStorage.getItem('iris_current_user');
+            const currentUser = account?.sub;
             if (!currentUser) return;
 
             const { data: historyData, error } = await supabaseClient
-                .from('prediction_history')
+                .from('account_prediction_history')
                 .select('*')
-                .eq('username', currentUser)
+                .eq('owner_id', currentUser)
                 .order('created_at', { ascending: false });
 
             if (error) {
@@ -3083,7 +2993,7 @@
                 }
             });
 
-            localStorage.setItem("iris_history_v4", JSON.stringify(chartHistory));
+            localStorage.setItem('iris_history:' + account.sub, JSON.stringify(chartHistory));
 
             // 1. Phân loại dữ liệu thủ công
             const manualList = document.getElementById("manual-history-list");
@@ -3175,14 +3085,14 @@
         }
 
         async function clearHistoryData() {
-            const currentUser = localStorage.getItem('iris_current_user');
+            const currentUser = account?.sub;
             if (!currentUser) return;
 
             if (confirm("Bạn có chắc chắn muốn xóa toàn bộ lịch sử dự đoán của tài khoản này trên CSDL?")) {
                 const { error } = await supabaseClient
-                    .from('prediction_history')
+                    .from('account_prediction_history')
                     .delete()
-                    .eq('username', currentUser);
+                    .eq('owner_id', currentUser);
 
                 if (error) {
                     alert("Lỗi khi xóa lịch sử: " + error.message);
@@ -3256,7 +3166,7 @@
 
         function getChartHistory() {
             try {
-                const history = JSON.parse(localStorage.getItem("iris_history_v4"));
+                const history = JSON.parse(localStorage.getItem('iris_history:' + account.sub));
                 return history && typeof history === 'object'
                     ? history
                     : { manual: [], file: [] };
@@ -3366,7 +3276,7 @@
 
         function clearChartData() {
             // Chỉ xóa dữ liệu dùng cho biểu đồ, không xóa lịch sử Supabase.
-            localStorage.removeItem("iris_history_v4");
+            localStorage.removeItem('iris_history:' + account.sub);
             updateChartsData();
         }
 
@@ -3386,7 +3296,7 @@
         /* --- CÁC HÀM XỬ LÝ DỮ LIỆU ĐÁNH GIÁ MÔ HÌNH (TAB 3) --- */
         async function fetchMetricsData() {
             try {
-                const res = await fetch(`${API_BASE_URL}/metrics`);
+                const res = await apiFetch(`${API_BASE_URL}/metrics`);
                 if (!res.ok) throw new Error("Không thể lấy dữ liệu metrics từ FastAPI.");
                 cachedMetrics = await res.json();
                 
@@ -3753,7 +3663,7 @@
 
         function resetWebsite() {
             if (confirm("Bạn có muốn đặt lại toàn bộ ứng dụng?")) {
-                localStorage.clear();
+                for (const key of ['theme', 'lang', 'iris_history:' + account.sub, 'iris_avatar:' + account.sub]) localStorage.removeItem(key);
                 location.reload();
             }
         }

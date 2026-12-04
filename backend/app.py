@@ -1,7 +1,11 @@
 import json
 import os
 from typing import Optional
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
+if __package__:
+    from .central_auth import login_config, require_account
+else:
+    from central_auth import login_config, require_account
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import joblib
@@ -102,7 +106,12 @@ def health():
     }
 
 # ENDPOINT MỚI: Trả về toàn bộ dữ liệu đánh giá mô hình
-@app.get("/metrics")
+@app.get("/auth/config")
+def auth_config():
+    return login_config()
+
+
+@app.get("/metrics", dependencies=[Depends(require_account)])
 def get_metrics(kernel: Optional[str] = None):
     """
     Trả về chỉ số đánh giá (Accuracy, Precision, Recall, F1, Confusion Matrix)
@@ -123,7 +132,7 @@ def get_metrics(kernel: Optional[str] = None):
     return metrics_data
 
 # ENDPOINT DỰ ĐOÁN
-@app.post("/predict")
+@app.post("/predict", dependencies=[Depends(require_account)])
 def predict(data: IrisInput):
     selected_kernel = (data.model_type or "linear").lower()
 
