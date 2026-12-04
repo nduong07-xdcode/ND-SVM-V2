@@ -12,6 +12,7 @@ import joblib
 
 
 app = FastAPI(
+    telemetry={"logs": False},
     title="IRIS SVM Multi-Kernel & Evaluation API",
     description="API Phân loại hoa Iris kết hợp Endpoint đánh giá mô hình ",
     version="2.1.0"
