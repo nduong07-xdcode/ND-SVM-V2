@@ -1223,6 +1223,7 @@
         }
     </style>
   <link rel="stylesheet" href="welcome.css">
+    <link rel="stylesheet" href="login/projects.css" />
 </head>
 
 <body>
@@ -1806,6 +1807,21 @@
                             <b id="current-user-display">User</b>
                         </div>
                         <button class="dropdown-item" onclick="openProfileModal()"><i class="fa-solid fa-key"></i> Đổi Avatar & mật khẩu </button>
+                        <details id="other-projects">
+                          <summary>Các dự án khác</summary>
+                          <a href="https://da2-svm-studio.onrender.com/">
+                            <span><small>DA2</small>SVM Studio</span>
+                            <span class="quick-link">Truy cập nhanh <span aria-hidden="true">→</span></span>
+                          </a>
+                          <a href="https://hmnc-da3-rt-api.onrender.com/">
+                            <span><small>DA3</small>Khí Quyển</span>
+                            <span class="quick-link">Truy cập nhanh <span aria-hidden="true">→</span></span>
+                          </a>
+                          <a href="https://hmnc-da4-mm-frontend.onrender.com/">
+                            <span><small>DA4</small>MovieMatch</span>
+                            <span class="quick-link">Truy cập nhanh <span aria-hidden="true">→</span></span>
+                          </a>
+                        </details>
                         <button class="dropdown-item logout" onclick="handleLogout()" data-end-guest><i class="fa-solid fa-right-from-bracket"></i> Thoát chế độ khách</button>
                     </div>
                 </div>
@@ -1990,7 +2006,8 @@
             dropdown.classList.toggle('active');
         }
 
-        window.addEventListener('click', () => {
+        window.addEventListener('click', (event) => {
+            if (event.target.closest('#other-projects')) return;
             const dropdown = document.getElementById('user-dropdown');
             if (dropdown) dropdown.classList.remove('active');
         });
