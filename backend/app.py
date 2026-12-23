@@ -1,18 +1,15 @@
 import json
 import os
 from typing import Optional
-from fastapi import FastAPI, HTTPException, Depends
-if __package__:
-    from .central_auth import login_config, require_account
-else:
-    from central_auth import login_config, require_account
+from fastapi import FastAPI, HTTPException
+from pathlib import Path
+BASE = Path(__file__).resolve().parent
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import joblib
 
 
 app = FastAPI(
-    telemetry={"logs": False},
     title="IRIS SVM Multi-Kernel & Evaluation API",
     description="API Phân loại hoa Iris kết hợp Endpoint đánh giá mô hình ",
     version="2.1.0"
@@ -21,13 +18,14 @@ app = FastAPI(
 
 
 
-# --- CẤU HÌNH CORS CHO FRONTEND VÀ BACKEND RIÊNG BIỆT ---
+# CẤU HÌNH CORS CHO FRONTEND VÀ BACKEND RIÊNG BIỆT
 
 frontend_url = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
 
 allowed_origins = [
     "http://localhost:5500",
     "http://127.0.0.1:5500",
+    "https://nd-svm-frontend.onrender.com",
 ]
 
 if frontend_url:
@@ -42,7 +40,7 @@ app.add_middleware(
 )
 
 
-# --- 1. TẢI CÁC MÔ HÌNH VÀ CÁC CHỈ SỐ ĐÁNH GIÁ VÀO BỘ NHỚ ---
+#  1. TẢI CÁC MÔ HÌNH VÀ CÁC CHỈ SỐ ĐÁNH GIÁ VÀO BỘ NHỚ
 model_files = {
     "linear": "model_linear.pkl",
     "rbf": "model_rbf.pkl",
@@ -53,22 +51,18 @@ model_files = {
 models = {}
 
 for kernel_name, file_path in model_files.items():
-    if os.path.exists(file_path):
+    file_path = BASE / file_path
+    if file_path.exists():
         models[kernel_name] = joblib.load(file_path)
-        print(f"✅ Đã tải mô hình [{kernel_name}] từ {file_path}")
-    elif os.path.exists("svm_model.pkl"):
-        # Dự phòng nếu file kernel riêng chưa được tạo
-        models[kernel_name] = joblib.load("svm_model.pkl")
-        print(f"⚠️ Dùng tạm 'svm_model.pkl' cho kernel [{kernel_name}]")
-
+        print(f"OK Đã tải mô hình [{kernel_name}] từ {file_path}")
 # Đọc file chỉ số đánh giá metrics.json
 metrics_data = {}
-if os.path.exists("metrics.json"):
-    with open("metrics.json", "r", encoding="utf-8") as f:
+if os.path.exists(BASE / "metrics.json"):
+    with open(BASE / "metrics.json", "r", encoding="utf-8") as f:
         metrics_data = json.load(f)
-        print("✅ Đã tải dữ liệu đánh giá mô hình 'metrics.json'")
+        print("OK Đã tải dữ liệu đánh giá mô hình 'metrics.json'")
 
-# --- 2. CẤU HÌNH DỮ LIỆU ĐẦU VÀO ---
+#  2. CẤU HÌNH DỮ LIỆU ĐẦU VÀO
 class IrisInput(BaseModel):
     sepal_length: float
     sepal_width: float
@@ -82,7 +76,7 @@ species = {
     2: "virginica",
 }
 
-# --- 3. CÁC ENDPOINT API ---
+#  3. CÁC ENDPOINT API
 
 @app.get("/")
 def home():
@@ -106,13 +100,8 @@ def health():
         "loaded_models_count": len(models)
     }
 
-# ENDPOINT MỚI: Trả về toàn bộ dữ liệu đánh giá mô hình
-@app.get("/auth/config")
-def auth_config():
-    return login_config()
-
-
-@app.get("/metrics", dependencies=[Depends(require_account)])
+# ENDPOINT Trả về toàn bộ dữ liệu đánh giá mô hình
+@app.get("/metrics")
 def get_metrics(kernel: Optional[str] = None):
     """
     Trả về chỉ số đánh giá (Accuracy, Precision, Recall, F1, Confusion Matrix)
@@ -133,7 +122,7 @@ def get_metrics(kernel: Optional[str] = None):
     return metrics_data
 
 # ENDPOINT DỰ ĐOÁN
-@app.post("/predict", dependencies=[Depends(require_account)])
+@app.post("/predict")
 def predict(data: IrisInput):
     selected_kernel = (data.model_type or "linear").lower()
 

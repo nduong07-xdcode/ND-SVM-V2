@@ -1,4 +1,6 @@
 import json
+from pathlib import Path
+BASE = Path(__file__).resolve().parent
 import joblib
 from sklearn import datasets
 from sklearn.model_selection import train_test_split
@@ -39,11 +41,8 @@ for k in kernels:
 
     # Lưu riêng từng model ra file .pkl 
     file_name = f"model_{k}.pkl"
-    joblib.dump(model, file_name)
+    joblib.dump(model, BASE / file_name)
 
-    # Lưu file dự phòng svm_model.pkl cho kernel linear
-    if k == "linear":
-        joblib.dump(model, "svm_model.pkl")
 
     # Tổng hợp chỉ số đánh giá
     all_metrics[k] = {
@@ -69,7 +68,7 @@ for k in kernels:
     print(f"-> Kernel [{k.upper()}]: Accuracy = {acc*100:.2f}% | Saved '{file_name}'")
 
 # 3. Xuất toàn bộ chỉ số đánh giá ra file metrics.json
-with open("metrics.json", "w", encoding="utf-8") as f:
+with open(BASE / "metrics.json", "w", encoding="utf-8") as f:
     json.dump(all_metrics, f, ensure_ascii=False, indent=4)
 
 print("\nAll Models and 'metrics.json' saved successfully!")

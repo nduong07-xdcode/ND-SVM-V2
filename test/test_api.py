@@ -1,6 +1,6 @@
 
 import requests
-url = "https:/iris-fastapi-w3k7.onrender.com/predict"
+url = "http://127.0.0.1:8000/predict"
 data = {
 "sepal_length": 5.1,
 "sepal_width": 3.5,
