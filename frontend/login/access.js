@@ -63,12 +63,53 @@
     return;
   }
 
+  window.accountHistory = (async () => {
+    if (sessionStorage.getItem(guestKey) === "1") return null;
+    const auth = await sso;
+    const initial = await auth.currentUser();
+    if (!initial?.profile?.sub) throw new Error("No active session");
+    const owner = initial.profile.sub;
+    const endpoint = "https://maaftfxyoydehvzhiscg.supabase.co/rest/v1/da1_history";
+    async function request(method, query, body) {
+      const user = await auth.currentUser();
+      if (user?.profile?.sub !== owner || user.expired) throw new Error("Session changed");
+      const response = await fetch(endpoint + query, {
+        method,
+        cache: "no-store",
+        headers: {
+          apikey: "sb_publishable_X8D6TOACzpRmV8l2Su8xsA_rA0CO5mk",
+          Authorization: "Bearer " + user.access_token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+      if (!response.ok) throw new Error("History HTTP " + response.status);
+      if (method === "GET") return response.json();
+    }
+    return {
+      owner,
+      list: () => request("GET", "?select=payload,created_at&order=id.desc&limit=100"),
+      append: records => request("POST", "", records.map(payload => ({ payload }))),
+      clear: () => request("DELETE", "?user_id=eq." + encodeURIComponent(owner)),
+    };
+  })();
+  window.addEventListener("storage", event => {
+    if (event.key?.startsWith("oidc.user:") && !sessionStorage.getItem(guestKey)) {
+      const previous = JSON.parse(event.oldValue)?.profile?.sub;
+      const next = JSON.parse(event.newValue)?.profile?.sub;
+      if (previous !== next) location.reload();
+    }
+  });
+
   async function checkAccess() {
     try {
       if (sessionStorage.getItem(guestKey) === "1") return;
-      const user = await (await sso).currentUser();
-      if (user?.profile?.sub && !user.expired) {
+      const historyStore = await window.accountHistory;
+      if (historyStore) {
+        const user = await (await sso).currentUser();
         const showAccount = () => {
+          const label = document.querySelector(".project-account");
+          if (label) label.textContent = user.profile.email || "Tài khoản HMNC";
           const logout = document.querySelector("[data-end-guest]");
           if (logout) logout.lastChild.textContent = " Đăng xuất khỏi dự án";
           document.getElementById("current-user-display").textContent = user.profile.email || "Tài khoản HMNC";

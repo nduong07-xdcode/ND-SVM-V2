@@ -1858,7 +1858,10 @@
         let lastFileBatchExecutionTimeMs = null;
         let storedFileHistoryCache = {};
 
-        const account = {sub: 'guest'};
+        const account = {sub: sessionStorage.getItem('da1:guest') === '1' ? 'guest' : 'pending'};
+        window.accountHistory.then(store => {
+            if (store) account.sub = store.owner;
+        }).catch(() => {});
         const apiFetch = window.fetch.bind(window);
         const historyKey = 'da1:predictions';
         const readHistory = () => JSON.parse(sessionStorage.getItem(historyKey) || '[]');
@@ -2676,7 +2679,18 @@
             };
 
             payload.created_at = new Date().toISOString();
-            sessionStorage.setItem(historyKey, JSON.stringify([payload, ...readHistory()].slice(0, 100)));
+            const store = await window.accountHistory;
+            if (store) {
+                payload.owner_id = store.owner;
+                try {
+                    await store.append([payload]);
+                } catch {
+                    alert('Đã dự đoán nhưng không lưu được lịch sử tài khoản.');
+                    return;
+                }
+            } else {
+                sessionStorage.setItem(historyKey, JSON.stringify([payload, ...readHistory()].slice(0, 100)));
+            }
 
             let chartHistory = JSON.parse(sessionStorage.getItem('iris_history:' + account.sub)) || { manual: [], file: [] };
             const chartRecord = {
@@ -2775,11 +2789,24 @@
             document.getElementById('compare-modal').style.display = 'none';
         }
 
+        function historyText(value) {
+            const span = document.createElement('span');
+            span.textContent = String(value);
+            return span.innerHTML.replaceAll("'", "&#39;").replaceAll('"', '&quot;');
+        }
+
         async function loadHistory() {
             const currentUser = account?.sub;
             if (!currentUser) return;
 
-            const historyData = readHistory();
+            let historyData;
+            try {
+                const store = await window.accountHistory;
+                historyData = store ? (await store.list()).map(row => row.payload) : readHistory();
+            } catch {
+                alert('Không tải được lịch sử dự đoán.');
+                return;
+            }
             const chartHistory = { manual: [], file: [] };
 
             historyData.forEach(item => {
@@ -2833,17 +2860,17 @@
                         execution_time_ms: item.execution_time_ms ?? null
                     };
 
-                    let checkboxHtml = isCompareModeActive ? `<input type="checkbox" style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--primary-color);" onclick='handleCheckboxSelect(${index}, ${JSON.stringify(recordObj)})'>` : '';
+                    let checkboxHtml = isCompareModeActive ? `<input type="checkbox" style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--primary-color);" onclick='handleCheckboxSelect(${index}, ${historyText(JSON.stringify(recordObj))})'>` : '';
 
                     return `
                         <li class="history-card">
                             <div style="display: flex; align-items: center; gap: 12px; flex: 1;">
                                 ${checkboxHtml}
                                 <div class="history-info">
-                                    <span class="history-badge ${badgeClass}"><i class="fa-solid fa-seedling"></i> ${item.prediction_result}</span>
+                                    <span class="history-badge ${badgeClass}"><i class="fa-solid fa-seedling"></i> ${historyText(item.prediction_result)}</span>
                                     <div class="history-details" style="margin-top: 4px; font-size: 12px;">
-                                        <span><b>Đài (L/W):</b> ${item.sepal_length} / ${item.sepal_width} cm</span> | 
-                                        <span><b>Cánh (L/W):</b> ${item.petal_length} / ${item.petal_width} cm</span>
+                                        <span><b>Đài (L/W):</b> ${historyText(item.sepal_length)} / ${historyText(item.sepal_width)} cm</span> |
+                                        <span><b>Cánh (L/W):</b> ${historyText(item.petal_length)} / ${historyText(item.petal_width)} cm</span>
                                         <span><b>Độ tin cậy:</b> <span class="confidence-value ${confidenceClass(item.confidence)}">${formatConfidence(item.confidence)}</span></span>
                                         <span><b>Thời gian chạy:</b> <span class="runtime-badge"><i class="fa-solid fa-stopwatch"></i>${formatDuration(item.execution_time_ms)}</span></span>
                                     </div>
@@ -2864,7 +2891,7 @@
             } else {
                 storedFileHistoryCache = {};
                 fileList.innerHTML = fileRecords.map((item, index) => {
-                    const recordKey = String(item.id ?? `history-${index}-${item.created_at || ''}`);
+                    const recordKey = 'history-' + index;
                     storedFileHistoryCache[recordKey] = item;
                     const fileName = item.file_name || 'File dữ liệu';
                     const hasBatchTable = Array.isArray(item.batch_results) || (typeof item.batch_results === 'string' && item.batch_results.trim() !== '');
@@ -2873,9 +2900,9 @@
                     return `
                         <li class="history-card clickable" onclick="openStoredFileHistory('${recordKey}')" title="Nhấn để xem lại bảng kết quả đã dự đoán">
                             <div class="history-info" style="flex:1; min-width:0;">
-                                <span class="history-badge badge-default"><i class="fa-solid fa-file-arrow-up"></i> ${fileName}</span>
+                                <span class="history-badge badge-default"><i class="fa-solid fa-file-arrow-up"></i> ${historyText(fileName)}</span>
                                 <div class="history-details" style="font-size: 12px; color: var(--text-color); margin-top: 4px;">
-                                    <span>Kết quả: <b>${item.prediction_result || 'File dữ liệu'}</b></span>
+                                    <span>Kết quả: <b>${historyText(item.prediction_result || 'File dữ liệu')}</b></span>
                                     <span>Độ tin cậy TB: <b>${formatConfidence(item.confidence)}</b></span>
                                     <span>Thời gian chạy: <span class="runtime-badge"><i class="fa-solid fa-stopwatch"></i>${formatDuration(item.execution_time_ms)}</span></span>
                                 </div>
@@ -2896,8 +2923,15 @@
             const currentUser = account?.sub;
             if (!currentUser) return;
 
-            if (confirm("Xóa lịch sử dự đoán của phiên này?")) {
-                sessionStorage.removeItem(historyKey);
+            const store = await window.accountHistory;
+            if (confirm(store ? "Xóa lịch sử dự đoán tài khoản DA1?" : "Xóa lịch sử dự đoán của phiên này?")) {
+                try {
+                    if (store) await store.clear();
+                    else sessionStorage.removeItem(historyKey);
+                } catch {
+                    alert("Không xóa được lịch sử.");
+                    return;
+                }
                 await loadHistory();
                 updateChartsData();
             }
@@ -3287,14 +3321,14 @@
                 const badgeClass = predLower.includes('setosa') ? 'badge-setosa' : (predLower.includes('versicolor') ? 'badge-versicolor' : 'badge-virginica');
                 return `
                     <tr>
-                        <td>${item.index}</td>
-                        <td>${item.time || '-'}</td>
-                        <td>${item.data.sepal_length}</td>
-                        <td>${item.data.sepal_width}</td>
-                        <td>${item.data.petal_length}</td>
-                        <td>${item.data.petal_width}</td>
-                        <td>${item.kernel || '-'}</td>
-                        <td><span class="history-badge ${badgeClass}">${item.prediction}</span></td>
+                        <td>${historyText(item.index)}</td>
+                        <td>${historyText(item.time || '-')}</td>
+                        <td>${historyText(item.data.sepal_length)}</td>
+                        <td>${historyText(item.data.sepal_width)}</td>
+                        <td>${historyText(item.data.petal_length)}</td>
+                        <td>${historyText(item.data.petal_width)}</td>
+                        <td>${historyText(item.kernel || '-')}</td>
+                        <td><span class="history-badge ${badgeClass}">${historyText(item.prediction)}</span></td>
                         <td><span class="confidence-value ${confidenceClass(item.confidence)}">${formatConfidence(item.confidence)}</span></td>
                     </tr>
                 `;
@@ -3322,7 +3356,7 @@
             if (!Array.isArray(parsedResults) || parsedResults.length === 0) {
                 document.getElementById('batch-detail-title').innerHTML = '<i class="fa-solid fa-file-lines"></i> Chi tiết lịch sử file';
                 document.getElementById('batch-detail-meta').innerHTML = `
-                    <div class="batch-detail-stat"><small>Tệp dữ liệu</small><strong style="font-size:12px; word-break:break-word;">${record.file_name || 'File dữ liệu'}</strong></div>
+                    <div class="batch-detail-stat"><small>Tệp dữ liệu</small><strong style="font-size:12px; word-break:break-word;">${historyText(record.file_name || 'File dữ liệu')}</strong></div>
                     <div class="batch-detail-stat"><small>Thời gian chạy</small><strong>${formatDuration(record.execution_time_ms)}</strong></div>
                     <div class="batch-detail-stat"><small>Độ tin cậy TB</small><strong>${formatConfidence(record.confidence)}</strong></div>
                 `;
@@ -3374,7 +3408,7 @@
 
             document.getElementById('batch-detail-title').innerHTML = '<i class="fa-solid fa-file-lines"></i> Chi tiết kết quả file';
             document.getElementById('batch-detail-meta').innerHTML = `
-                <div class="batch-detail-stat"><small>Tệp dữ liệu</small><strong style="font-size:12px; word-break:break-word;">${lastFileBatchName}</strong></div>
+                <div class="batch-detail-stat"><small>Tệp dữ liệu</small><strong style="font-size:12px; word-break:break-word;">${historyText(lastFileBatchName)}</strong></div>
                 <div class="batch-detail-stat"><small>Tổng mẫu</small><strong>${lastFileBatchResults.length}</strong></div>
                 <div class="batch-detail-stat"><small>Setosa / Versicolor / Virginica</small><strong>${lastFileBatchCounts.setosa} / ${lastFileBatchCounts.versicolor} / ${lastFileBatchCounts.virginica}</strong></div>
                 <div class="batch-detail-stat"><small>Đúng / Sai</small><strong>${qualityStat}</strong></div>
@@ -3403,13 +3437,13 @@
                 const statusHtml = item.actual ? `<span style="color:${isCorrect ? '#137333' : '#c53030'}; font-weight:700;">${isCorrect ? 'Đúng' : 'Sai'}</span>` : '<span style="color:#137333; font-weight:700;">Thành công</span>';
                 return `
                     <tr>
-                        <td>${item.index}</td>
-                        <td>${item.time || '-'}</td>
-                        <td>${item.data.sepal_length} / ${item.data.sepal_width}</td>
-                        <td>${item.data.petal_length} / ${item.data.petal_width}</td>
-                        <td><span class="history-badge ${badgeClass}">${item.prediction}</span></td>
-                        <td>${actual}</td>
-                        <td>${item.kernel || '-'}</td>
+                        <td>${historyText(item.index)}</td>
+                        <td>${historyText(item.time || '-')}</td>
+                        <td>${historyText(item.data.sepal_length)} / ${historyText(item.data.sepal_width)}</td>
+                        <td>${historyText(item.data.petal_length)} / ${historyText(item.data.petal_width)}</td>
+                        <td><span class="history-badge ${badgeClass}">${historyText(item.prediction)}</span></td>
+                        <td>${historyText(actual)}</td>
+                        <td>${historyText(item.kernel || '-')}</td>
                         <td><span class="confidence-value ${confidenceClass(item.confidence)}">${formatConfidence(item.confidence)}</span></td>
                         <td>${statusHtml}</td>
                     </tr>
