@@ -128,149 +128,6 @@
         }
 
         /* --- POPUP CHÀO MỪNG SAU KHI ĐĂNG NHẬP --- */
-        #welcome-modal-overlay {
-            position: fixed;
-            inset: 0;
-            display: none;
-            justify-content: center;
-            align-items: center;
-            background: rgba(20, 18, 35, 0.58);
-            backdrop-filter: blur(9px);
-            z-index: 100001;
-            padding: 20px;
-        }
-
-        .welcome-modal-card {
-            width: 600px;
-            max-width: 95vw;
-            background: #ffffff;
-            border: 1px solid rgba(217, 119, 127, 0.35);
-            border-radius: 24px;
-            box-shadow: 0 30px 80px rgba(30, 24, 35, 0.35);
-            position: relative;
-            overflow: hidden;
-            animation: welcomePop 0.42s cubic-bezier(.2,.8,.2,1);
-        }
-
-        @keyframes welcomePop {
-            from { opacity: 0; transform: translateY(22px) scale(0.96); }
-            to { opacity: 1; transform: translateY(0) scale(1); }
-        }
-
-        .welcome-close {
-            position: absolute;
-            top: 16px;
-            right: 16px;
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
-            border: 1px solid #ddd7d3;
-            background: #faf8f6;
-            color: #66584f;
-            font-size: 22px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 2;
-            transition: all .2s ease;
-        }
-
-        .welcome-close:hover {
-            background: var(--primary-color);
-            color: #fff;
-            border-color: var(--primary-color);
-            transform: rotate(4deg) scale(1.04);
-        }
-
-        .welcome-content {
-            padding: 42px 42px 34px;
-            text-align: center;
-        }
-
-        .welcome-logo-wrap {
-            width: 76px;
-            height: 76px;
-            margin: 0 auto 22px;
-            border-radius: 50%;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            overflow: hidden;
-            box-shadow: 0 10px 24px rgba(0,0,0,.10);
-        }
-
-        .welcome-logo {
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-            display: block;
-        }
-
-        .welcome-kicker {
-            color: #b94b18;
-            font-size: 15px;
-            font-weight: 800;
-            letter-spacing: 1.1px;
-            margin-bottom: 12px;
-            text-transform: uppercase;
-        }
-
-        .welcome-title {
-            color: #17142e;
-            font-size: clamp(30px, 5vw, 44px);
-            line-height: 1.12;
-            font-weight: 900;
-            letter-spacing: -1px;
-            margin: 0 auto 22px;
-            max-width: 520px;
-        }
-
-        .welcome-subtitle {
-            color: #715e55;
-            font-size: 18px;
-            line-height: 1.6;
-            margin: 0 auto;
-            max-width: 520px;
-        }
-
-        .welcome-notice {
-            margin-top: 22px;
-            padding: 12px 15px;
-            border: 1px solid #eadcd6;
-            background: #fffaf8;
-            border-radius: 12px;
-            color: #806f67;
-            font-size: 12px;
-            line-height: 1.55;
-        }
-
-        .welcome-footer {
-            padding: 20px 40px 30px;
-            border-top: 1px solid #f0e4df;
-            background: #fffdfc;
-        }
-
-        .welcome-continue-btn {
-            width: 100%;
-            border: none;
-            border-radius: 15px;
-            padding: 14px 20px;
-            background: #bd3800;
-            color: #fff;
-            font-size: 17px;
-            font-weight: 800;
-            cursor: pointer;
-            box-shadow: 0 10px 24px rgba(189, 56, 0, .18);
-            transition: transform .2s ease, box-shadow .2s ease, background .2s ease;
-        }
-
-        .welcome-continue-btn:hover {
-            background: #a92f00;
-            transform: translateY(-1px);
-            box-shadow: 0 14px 28px rgba(189, 56, 0, .24);
-        }
-
         /* --- BỐ CỤC CHÍNH --- */
         .app-container {
             display: flex;
@@ -1070,10 +927,6 @@
             .sidebar-user-profile .user-dropdown-menu { right: 0; }
             .history-action-wrap { align-items: flex-start; margin-left: 0; margin-top: 8px; }
             .history-card.clickable { flex-direction: column; align-items: stretch; }
-            .welcome-content { padding: 34px 22px 26px; }
-            .welcome-footer { padding: 16px 22px 24px; }
-            .welcome-logo-wrap { width: 68px; height: 68px; margin-bottom: 18px; }
-            .welcome-subtitle { font-size: 15px; }
         }
 
         .file-table th {
@@ -1369,6 +1222,7 @@
             display: block;
         }
     </style>
+  <link rel="stylesheet" href="welcome.css">
 </head>
 
 <body>
@@ -1378,28 +1232,6 @@
 
 
     <!-- POPUP CHÀO MỪNG SAU KHI ĐĂNG NHẬP THÀNH CÔNG -->
-    <div id="welcome-modal-overlay" aria-hidden="true">
-        <div class="welcome-modal-card" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
-            <button class="welcome-close" type="button" aria-label="Đóng" onclick="closeWelcomeModal()">&times;</button>
-            <div class="welcome-content">
-                <div class="welcome-logo-wrap">
-                    <img class="welcome-logo" src="images/LogoND.png" alt="Logo Iris AI Studio">
-                </div>
-                <div class="welcome-kicker">Thông báo chính thức</div>
-                <h2 id="welcome-title" class="welcome-title">Chào mừng đến với<br>website chính thức của<br>Doan Nguyen Duong</h2>
-                <p class="welcome-subtitle">Website chỉ phục vụ mục đích học tập và nghiên cứu.</p>
-                <div class="welcome-notice">
-                    <i class="fa-solid fa-circle-info"></i>
-                    Bạn đã đăng nhập thành công. Hãy nhấn <b>Tiếp tục</b> để bắt đầu sử dụng hệ thống dự đoán hoa Iris.
-                    Mọi vấn đề bạn gặp phải hãy liên hệ qua admin dngduong102@gmail.com để được giải quyết.
-                </div>
-            </div>
-            <div class="welcome-footer">
-                <button class="welcome-continue-btn" type="button" onclick="closeWelcomeModal()">Tiếp tục</button>
-            </div>
-        </div>
-    </div>
-
     <!-- MÀN HÌNH LOADING -->
     <div id="page-loader">
         <div class="spinner"></div>
@@ -2143,22 +1975,6 @@
 
 
 
-        function showWelcomeModal() {
-            const modal = document.getElementById('welcome-modal-overlay');
-            if (!modal) return;
-            modal.style.display = 'flex';
-            modal.setAttribute('aria-hidden', 'false');
-            document.body.style.overflow = 'hidden';
-        }
-
-        function closeWelcomeModal() {
-            const modal = document.getElementById('welcome-modal-overlay');
-            if (!modal) return;
-            modal.style.display = 'none';
-            modal.setAttribute('aria-hidden', 'true');
-            document.body.style.overflow = '';
-        }
-
         function updateUserUI(username) {
             document.getElementById('current-user-display').innerText = username;
             const avatar = sessionStorage.getItem('iris_avatar:' + account.sub) || `https://api.dicebear.com/7.x/bottts/svg?seed=${username}`;
@@ -2174,18 +1990,6 @@
         window.addEventListener('click', () => {
             const dropdown = document.getElementById('user-dropdown');
             if (dropdown) dropdown.classList.remove('active');
-        });
-
-        document.addEventListener('click', (event) => {
-            const modal = document.getElementById('welcome-modal-overlay');
-            if (modal && event.target === modal) closeWelcomeModal();
-        });
-
-        document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape') {
-                const modal = document.getElementById('welcome-modal-overlay');
-                if (modal && modal.style.display === 'flex') closeWelcomeModal();
-            }
         });
 
         // HÀM ĐỌC & PREVIEW ẢNH TẢI LÊN TỪ THƯ VIỆN (.JPG, .PNG)
@@ -3705,6 +3509,24 @@
             localStorage.setItem('lang', lang);
         }
     </script>
+  <dialog class="welcome-dialog" id="welcomeDialog" aria-labelledby="welcomeTitle" aria-describedby="welcomeIntro welcomeNotice">
+    <form method="dialog">
+      <button class="welcome-close" type="submit" aria-label="Đóng lời chào">&times;</button>
+      <div class="welcome-content">
+        <img class="welcome-logo" src="images/LogoND.png" alt="Logo ND" width="68" height="68">
+        <p class="welcome-kicker">Iris Dataset</p>
+        <h2 id="welcomeTitle">Chào mừng đến với <span>Iris SVM Studio</span></h2>
+        <p id="welcomeIntro">Mô hình SVM dự đoán loài hoa Iris từ chiều dài và chiều rộng của đài hoa và cánh hoa.</p>
+        <p class="welcome-notice" id="welcomeNotice">
+          Hãy nhấn <b>Tiếp tục</b> để phân tích và dự đoán loài hoa Iris.
+          Nếu gặp vấn đề, hãy liên hệ quản trị viên qua <a href="mailto:dngduong102@gmail.com">dngduong102@gmail.com</a>.
+        </p>
+      </div>
+      <div class="welcome-footer">
+        <button type="submit" autofocus>Tiếp tục</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 
 </html>
