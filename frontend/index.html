@@ -1806,7 +1806,7 @@
                             <b id="current-user-display">User</b>
                         </div>
                         <button class="dropdown-item" onclick="openProfileModal()"><i class="fa-solid fa-key"></i> Đổi Avatar & mật khẩu </button>
-                        <button class="dropdown-item logout" onclick="handleLogout()"><i class="fa-solid fa-right-from-bracket"></i> Thoát chế độ khách</button>
+                        <button class="dropdown-item logout" onclick="handleLogout()" data-end-guest><i class="fa-solid fa-right-from-bracket"></i> Thoát chế độ khách</button>
                     </div>
                 </div>
             </div>
@@ -2037,13 +2037,12 @@
             sessionStorage.removeItem(historyKey);
             sessionStorage.removeItem('iris_history:guest');
             sessionStorage.removeItem('iris_avatar:guest');
-            sessionStorage.removeItem('da1:guest');
-            location.replace('login/index.html');
+            await window.endProjectAccess();
         }
 
         window.addEventListener('load', async () => {
             document.getElementById('page-loader').style.display = 'none';
-            updateUserUI('Khách');
+            if (sessionStorage.getItem('da1:guest') === '1') updateUserUI('Khách');
             initCharts();
         });
 
